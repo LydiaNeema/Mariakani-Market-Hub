@@ -8,14 +8,13 @@ const jost = Jost({
 });
 
 export const metadata = {
-  title: "Mariakani Market Hub",
-  description: "A platform for local market transactions",
+  title: "Marketplace",
+  description: "Discover local businesses, products, services and events near you.",
 };
-
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${jost.variable} antialiased`}>
+      <body className={`${jost.variable} ${jost.className} antialiased`}>
         {children}
       </body>
     </html>

@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@theme {
+  --color-brand: #007a33;
+  --color-brand-dark: #006629;
 }
