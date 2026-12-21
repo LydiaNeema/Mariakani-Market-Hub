@@ -10,7 +10,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "lint": "eslint"
+    "lint": "eslint",
+    "make-admin": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 node scripts/make-admin.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

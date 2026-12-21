@@ -94,7 +94,7 @@ const account = session
 
           <div className="flex items-center gap-3">
             <Link
-              href="{account.href}"
+              href={account.href}
               className="whitespace-nowrap rounded-lg border border-brand px-5 py-2.5 text-sm font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
             >
               {account.label}
@@ -142,14 +142,14 @@ const account = session
 
           <div className="mt-4 flex flex-col gap-3">
             <Link
-              href="{account.href}"
+              href={account.href}
               onClick={closeMenu}
               className="rounded-lg border border-brand py-3 text-center font-semibold text-brand"
             >
               {account.label}
             </Link>
             <Link
-              href="/register"
+              href="/business/new"
               onClick={closeMenu}
               className="rounded-lg bg-brand py-3 text-center font-semibold text-white"
             >
