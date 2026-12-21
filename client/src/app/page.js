@@ -41,7 +41,7 @@ export default function LandingPage() {
               Explore Marketplace
             </Link>
             <Link
-              href="#"
+              href="/business/new"
               className="rounded-lg border border-white px-6 py-3 font-semibold text-white transition-colors hover:bg-white hover:text-gray-900"
             >
               List your business

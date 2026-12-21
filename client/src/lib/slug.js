@@ -1,0 +1,26 @@
+// Turn "Mama Amina's Groceries & More" into "mama-aminas-groceries-and-more".
+export function slugify(text) {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // remove accents
+    .replace(/&/g, " and ")
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 60);
+}
+
+// A slug no other business uses yet: "amina-groceries", "amina-groceries-2", ...
+export async function uniqueBusinessSlug(prisma, name) {
+  const base = slugify(name) || "business";
+  const taken = await prisma.business.findMany({
+    where: { slug: { startsWith: base } },
+    select: { slug: true },
+  });
+  const used = new Set(taken.map((b) => b.slug));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
