@@ -1,0 +1,440 @@
+// Marketplace database schema
+// Docs: https://www.prisma.io/docs/orm/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// ENUMS (fixed lists of allowed values)
+// ─────────────────────────────────────────────
+
+enum BusinessStatus {
+  PENDING // waiting for admin approval
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum MemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum CategoryType {
+  BUSINESS
+  PRODUCT
+  SERVICE
+  EVENT
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN // hidden by an admin
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────────
+// LOCATIONS
+// ─────────────────────────────────────────────
+
+model Town {
+  id        String   @id @default(cuid())
+  slug      String   @unique // "mariakani" (used in URLs)
+  name      String // "Mariakani"
+  county    String // "Kilifi"
+  country   String   @default("KE") // ISO country code
+  isActive  Boolean  @default(false) // only active towns appear in the selector
+  createdAt DateTime @default(now())
+
+  locations BusinessLocation[]
+  events    Event[]
+  residents User[]
+
+  @@map("towns")
+}
+
+// ─────────────────────────────────────────────
+// AUTH TABLES (layout required by Better Auth, used in Step 4)
+// ─────────────────────────────────────────────
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  // Better Auth admin plugin fields
+  role       String?   @default("user") // "user" or "admin"
+  banned     Boolean?  @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  // Marketplace fields
+  phone           String?
+  preferredTownId String?
+  preferredTown   Town?   @relation(fields: [preferredTownId], references: [id], onDelete: SetNull)
+
+  sessions      Session[]
+  accounts      Account[]
+  memberships   BusinessMember[]
+  reviews       Review[]
+  reviewReports ReviewReport[]
+
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // stored hashed, never plain text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ─────────────────────────────────────────────
+// BUSINESSES
+// One business can sell products, offer services AND organise events,
+// so a vendor never needs a second account to become an organiser.
+// ─────────────────────────────────────────────
+
+model Business {
+  id          String         @id @default(cuid())
+  slug        String         @unique // "mama-amina-groceries"
+  name        String
+  description String?
+  logoUrl     String?
+  coverUrl    String?
+  phone       String?
+  whatsapp    String?
+  email       String?
+  website     String?
+  socialLinks Json? // { "facebook": "...", "instagram": "...", "tiktok": "..." }
+  status      BusinessStatus @default(PENDING)
+  categoryId  String?
+  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  members   BusinessMember[]
+  locations BusinessLocation[]
+  photos    BusinessPhoto[]
+  products  Product[]
+  services  Service[]
+  events    Event[]
+  reviews   Review[]
+
+  @@index([status])
+  @@map("businesses")
+}
+
+// Who can manage a business, and with what rights.
+model BusinessMember {
+  id         String     @id @default(cuid())
+  businessId String
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       MemberRole @default(OWNER)
+  createdAt  DateTime   @default(now())
+
+  @@unique([businessId, userId])
+  @@index([userId])
+  @@map("business_members")
+}
+
+// A branch of a business in a town. Several branches per business are allowed.
+// Products and services appear in every town where the business has a branch.
+model BusinessLocation {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  townId       String
+  town         Town     @relation(fields: [townId], references: [id], onDelete: Restrict)
+  label        String? // "Main branch", "Mariakani stage"
+  address      String?
+  latitude     Float?
+  longitude    Float?
+  phone        String?
+  openingHours Json? // { "mon": ["08:00", "18:00"], "sun": null }
+  isPrimary    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([townId])
+  @@index([businessId])
+  @@map("business_locations")
+}
+
+model BusinessPhoto {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  url        String
+  caption    String?
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([businessId])
+  @@map("business_photos")
+}
+
+// ─────────────────────────────────────────────
+// CATEGORIES (one table for all four kinds, with optional sub-categories)
+// ─────────────────────────────────────────────
+
+model Category {
+  id       String       @id @default(cuid())
+  type     CategoryType
+  slug     String
+  name     String
+  parentId String?
+  parent   Category?    @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[]   @relation("CategoryTree")
+  position Int          @default(0)
+
+  businesses Business[]
+  products   Product[]
+  services   Service[]
+  events     Event[]
+
+  @@unique([type, slug])
+  @@map("categories")
+}
+
+// ─────────────────────────────────────────────
+// PRODUCTS AND SERVICES
+// Money is stored as whole cents (KES 150.00 = 15000) to avoid rounding errors.
+// ─────────────────────────────────────────────
+
+model Product {
+  id            String        @id @default(cuid())
+  businessId    String
+  business      Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  categoryId    String?
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  slug          String
+  name          String
+  description   String?
+  priceCents    Int? // null = "contact for price"
+  currency      String        @default("KES")
+  stockQuantity Int? // null = not tracked
+  inStock       Boolean       @default(true)
+  status        ListingStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  images ProductImage[]
+
+  @@unique([businessId, slug])
+  @@index([status, categoryId])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model Service {
+  id          String        @id @default(cuid())
+  businessId  String
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  slug        String
+  name        String
+  description String?
+  priceCents  Int?
+  priceNote   String? // "from", "per hour", "per event"
+  currency    String        @default("KES")
+  status      ListingStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  images ServiceImage[]
+
+  @@unique([businessId, slug])
+  @@index([status, categoryId])
+  @@map("services")
+}
+
+model ServiceImage {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([serviceId])
+  @@map("service_images")
+}
+
+// ─────────────────────────────────────────────
+// EVENTS AND TICKET TYPES
+// Orders, payments and issued tickets are added in Stage 2 (M-Pesa).
+// ─────────────────────────────────────────────
+
+model Event {
+  id           String      @id @default(cuid())
+  businessId   String // the organiser
+  business     Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  townId       String
+  town         Town        @relation(fields: [townId], references: [id], onDelete: Restrict)
+  categoryId   String?
+  category     Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  slug         String      @unique
+  title        String
+  description  String?
+  posterUrl    String?
+  venueName    String
+  venueAddress String?
+  startsAt     DateTime
+  endsAt       DateTime?
+  status       EventStatus @default(DRAFT)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  ticketTypes TicketType[]
+
+  @@index([townId, status, startsAt])
+  @@index([businessId])
+  @@map("events")
+}
+
+// "Early Bird", "Regular", "VIP", "VVIP"
+model TicketType {
+  id           String    @id @default(cuid())
+  eventId      String
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  priceCents   Int // 0 = free ticket
+  currency     String    @default("KES")
+  quantity     Int // total available
+  maxPerOrder  Int       @default(10)
+  salesStartAt DateTime?
+  salesEndAt   DateTime?
+  position     Int       @default(0)
+  createdAt    DateTime  @default(now())
+
+  @@index([eventId])
+  @@map("ticket_types")
+}
+
+// ─────────────────────────────────────────────
+// REVIEWS AND MODERATION
+// ─────────────────────────────────────────────
+
+model Review {
+  id             String       @id @default(cuid())
+  businessId     String
+  business       Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating         Int // 1 to 5, checked in the app
+  body           String?
+  status         ReviewStatus @default(PUBLISHED)
+  ownerReply     String?
+  ownerRepliedAt DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  reports ReviewReport[]
+
+  @@unique([businessId, userId]) // one review per customer per business
+  @@index([businessId, status])
+  @@map("reviews")
+}
+
+model ReviewReport {
+  id         String       @id @default(cuid())
+  reviewId   String
+  review     Review       @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  @@unique([reviewId, reporterId]) // a user can report a review only once
+  @@index([status])
+  @@map("review_reports")
+}
