@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Menu, X } from "lucide-react";
 import { TOWNS, DEFAULT_TOWN } from "@/lib/locations";
+import { authClient } from "@/lib/auth-client";
 
 const NAV_LINKS = [
   { href: "/products", label: "Products" },
@@ -49,6 +50,10 @@ function TownSelect({ value, onChange, id }) {
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [town, setTown] = useState(DEFAULT_TOWN);
+  const { data: session } = authClient.useSession();
+const account = session
+  ? { href: "/account", label: "My account" }
+  : { href: "/login", label: "Log in" };
 
   // Close the mobile menu with the Escape key.
   useEffect(() => {
@@ -89,10 +94,10 @@ export default function Navbar() {
 
           <div className="flex items-center gap-3">
             <Link
-              href="/login"
+              href="/account.href"
               className="whitespace-nowrap rounded-lg border border-brand px-5 py-2.5 text-sm font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
             >
-              Log in
+              {account.label}
             </Link>
             <Link
               href="/register"
