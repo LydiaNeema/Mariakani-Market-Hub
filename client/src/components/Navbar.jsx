@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Menu, X } from "lucide-react";
-import { TOWNS, DEFAULT_TOWN } from "@/lib/locations";
+import { TOWNS, DEFAULT_TOWN, TOWN_COOKIE } from "@/lib/locations";
 import { authClient } from "@/lib/auth-client";
 
 const NAV_LINKS = [
@@ -50,6 +51,20 @@ function TownSelect({ value, onChange, id }) {
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [town, setTown] = useState(DEFAULT_TOWN);
+  const router = useRouter();
+
+// Show the town saved in the cookie (if it is one we offer).
+useEffect(() => {
+  const saved = document.cookie.match(new RegExp(`(?:^|; )${TOWN_COOKIE}=([^;]+)`))?.[1];
+  if (saved && TOWNS.some((t) => t.slug === saved && t.active)) setTown(saved);
+}, []);
+
+// Save the new town for a year, then reload the page's data for that town.
+function changeTown(slug) {
+  setTown(slug);
+  document.cookie = `${TOWN_COOKIE}=${slug}; path=/; max-age=31536000; samesite=lax`;
+  router.refresh();
+}
   const { data: session } = authClient.useSession();
 const account = session
   ? { href: "/account", label: "My account" }
@@ -89,7 +104,7 @@ const account = session
           </ul>
 
           <div className="w-44">
-            <TownSelect id="town-desktop" value={town} onChange={setTown} />
+            <TownSelect id="town-desktop" value={town} onChange={changeTown} />
           </div>
 
           <div className="flex items-center gap-3">
@@ -124,7 +139,7 @@ const account = session
       {/* Mobile menu panel */}
       {menuOpen && (
         <div id="mobile-menu" className="border-t border-gray-100 bg-white px-6 pb-6 pt-4 lg:hidden">
-          <TownSelect id="town-mobile" value={town} onChange={setTown} />
+          <TownSelect id="town-mobile" value={town} onChange={changeTown} />
 
           <ul className="mt-4 flex flex-col text-base font-medium text-gray-800">
             {NAV_LINKS.map((link) => (

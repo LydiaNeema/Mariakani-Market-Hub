@@ -80,7 +80,9 @@ export default async function AccountPage({ searchParams }) {
               {memberships.map(({ business: b, role }) => (
                 <li key={b.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-gray-900">{b.name}</p>
+                   <Link href={`/businesses/${b.slug}`} className="font-semibold text-gray-900 hover:text-brand">
+  {b.name}
+</Link>
                     <StatusBadge status={b.status} />
                   </div>
                   <p className="mt-0.5 text-sm text-gray-600">
