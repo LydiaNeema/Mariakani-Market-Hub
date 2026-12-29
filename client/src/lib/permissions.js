@@ -47,3 +47,13 @@ export async function requireProductEditor(businessId, productId, returnTo) {
   if (!product) notFound();
   return { user, business, product };
 }
+
+// Same idea for services: the service must belong to the business in the URL.
+export async function requireServiceEditor(businessId, serviceId, returnTo) {
+  const { user, business } = await requireBusinessEditor(businessId, returnTo);
+  const service = await prisma.service.findFirst({
+    where: { id: String(serviceId), businessId: business.id },
+  });
+  if (!service) notFound();
+  return { user, business, service };
+}

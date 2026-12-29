@@ -29,3 +29,11 @@ export function centsToInput(cents) {
   if (cents == null) return "";
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 }
+
+// Service prices: 50000 + "from" -> "From KES 500"; + "per hour" -> "KES 500 per hour".
+export function formatServicePrice(cents, note) {
+  if (note === "negotiable") return cents == null ? "Price negotiable" : `${formatKes(cents)} (negotiable)`;
+  if (cents == null) return "Ask for a quote";
+  if (note === "from") return `From ${formatKes(cents)}`;
+  return note ? `${formatKes(cents)} ${note}` : formatKes(cents);
+}

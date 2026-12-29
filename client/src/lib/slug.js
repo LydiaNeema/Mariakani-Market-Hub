@@ -38,3 +38,17 @@ export async function uniqueProductSlug(prisma, businessId, name, ignoreId) {
   while (used.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
+
+// Service slugs only need to be unique within one business.
+export async function uniqueServiceSlug(prisma, businessId, name) {
+  const base = slugify(name) || "service";
+  const taken = await prisma.service.findMany({
+    where: { businessId, slug: { startsWith: base } },
+    select: { slug: true },
+  });
+  const used = new Set(taken.map((s) => s.slug));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}

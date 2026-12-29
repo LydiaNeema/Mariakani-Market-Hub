@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import { BusinessAvatar } from "@/components/business/BusinessCard";
 import StatusBadge from "@/components/business/StatusBadge";
 import ProductCard, { productCardSelect } from "@/components/product/ProductCard";
+import ServiceCard, { serviceCardSelect } from "@/components/service/ServiceCard";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { formatKenyanPhone, telLink, whatsappLink } from "@/lib/contact";
@@ -50,9 +51,12 @@ export default async function BusinessProfilePage({ params }) {
   const greeting = `Hello ${business.name}, I found you on Marketplace.`;
 
   const productWhere = { businessId: business.id, status: "PUBLISHED" };
-  const [products, productCount] = await Promise.all([
+  const serviceWhere = { businessId: business.id, status: "PUBLISHED" };
+  const [products, productCount, services, serviceCount] = await Promise.all([
     prisma.product.findMany({ where: productWhere, orderBy: { createdAt: "desc" }, take: 6, select: productCardSelect }),
     prisma.product.count({ where: productWhere }),
+    prisma.service.findMany({ where: serviceWhere, orderBy: { createdAt: "desc" }, take: 4, select: serviceCardSelect }),
+    prisma.service.count({ where: serviceWhere }),
   ]);
 
   return (
@@ -142,6 +146,26 @@ export default async function BusinessProfilePage({ params }) {
               <h2 className="text-lg font-semibold text-gray-900">About</h2>
               <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
             </section>
+
+            {services.length > 0 && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-lg font-semibold text-gray-900">Services</h2>
+                  {serviceCount > services.length && (
+                    <Link href={`/services?business=${business.slug}`} className="text-sm font-semibold text-brand hover:underline">
+                      See all {serviceCount} →
+                    </Link>
+                  )}
+                </div>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {services.map((s) => (
+                    <li key={s.id}>
+                      <ServiceCard service={s} showBusiness={false} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {products.length > 0 && (
               <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
