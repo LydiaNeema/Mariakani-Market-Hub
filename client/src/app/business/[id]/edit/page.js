@@ -71,6 +71,10 @@ export default async function EditBusinessPage({ params }) {
           <Link href={`/businesses/${details.slug}`} className="font-semibold text-brand hover:underline">
             View your public page →
           </Link>
+          <span className="mx-2 text-gray-300">·</span>
+          <Link href={`/business/${details.id}/products`} className="font-semibold text-brand hover:underline">
+            Manage products →
+          </Link>
         </p>
 
         {/* PHOTOS */}

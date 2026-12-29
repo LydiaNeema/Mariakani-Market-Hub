@@ -5,6 +5,7 @@ import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { BusinessAvatar } from "@/components/business/BusinessCard";
 import StatusBadge from "@/components/business/StatusBadge";
+import ProductCard, { productCardSelect } from "@/components/product/ProductCard";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { formatKenyanPhone, telLink, whatsappLink } from "@/lib/contact";
@@ -47,6 +48,12 @@ export default async function BusinessProfilePage({ params }) {
   const canEdit = isAdmin || ["OWNER", "MANAGER"].includes(membership?.role);
 
   const greeting = `Hello ${business.name}, I found you on Marketplace.`;
+
+  const productWhere = { businessId: business.id, status: "PUBLISHED" };
+  const [products, productCount] = await Promise.all([
+    prisma.product.findMany({ where: productWhere, orderBy: { createdAt: "desc" }, take: 6, select: productCardSelect }),
+    prisma.product.count({ where: productWhere }),
+  ]);
 
   return (
     <main className="min-h-screen bg-gray-50 pt-18 text-gray-800">
@@ -135,6 +142,26 @@ export default async function BusinessProfilePage({ params }) {
               <h2 className="text-lg font-semibold text-gray-900">About</h2>
               <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
             </section>
+
+            {products.length > 0 && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-lg font-semibold text-gray-900">Products</h2>
+                  {productCount > products.length && (
+                    <Link href={`/products?business=${business.slug}`} className="text-sm font-semibold text-brand hover:underline">
+                      See all {productCount} →
+                    </Link>
+                  )}
+                </div>
+                <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {products.map((p) => (
+                    <li key={p.id}>
+                      <ProductCard product={p} showBusiness={false} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {business.photos.length > 0 && (
               <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">

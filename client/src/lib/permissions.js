@@ -37,3 +37,13 @@ export async function requireBusinessEditor(businessId, returnTo) {
   if (!business) notFound();
   return { user, business };
 }
+// A product of a business the user may edit. The product must really belong
+// to that business: a product ID from another shop in the URL gives 404.
+export async function requireProductEditor(businessId, productId, returnTo) {
+  const { user, business } = await requireBusinessEditor(businessId, returnTo);
+  const product = await prisma.product.findFirst({
+    where: { id: String(productId), businessId: business.id },
+  });
+  if (!product) notFound();
+  return { user, business, product };
+}

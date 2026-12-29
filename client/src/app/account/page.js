@@ -90,6 +90,16 @@ export default async function AccountPage({ searchParams }) {
                     {role !== "OWNER" ? ` · ${role.toLowerCase()}` : ""}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">{STATUS_HELP[b.status]}</p>
+                  {(role === "OWNER" || role === "MANAGER") && (
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+                      <Link href={`/business/${b.id}/edit`} className="text-brand hover:underline">
+                        Edit details &amp; photos
+                      </Link>
+                      <Link href={`/business/${b.id}/products`} className="text-brand hover:underline">
+                        Manage products
+                      </Link>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

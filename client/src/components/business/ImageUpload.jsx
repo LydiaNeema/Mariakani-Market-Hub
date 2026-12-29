@@ -25,7 +25,19 @@ async function shrinkImage(file, maxSize) {
 
 const MAX_SIZE = { logo: 512, cover: 1600, gallery: 1600 };
 
-export default function ImageUpload({ businessId, kind, label, disabled = false }) {
+// Reusable photo button. By default it uploads business photos; product pages
+// pass their own action and fields (e.g. { productId }).
+export default function ImageUpload({
+  businessId,
+  kind,
+  label,
+  disabled = false,
+  action = uploadBusinessImage,
+  fields,
+  maxSize,
+  inputId,
+}) {
+  const id = inputId ?? `upload-${kind}`;
   const router = useRouter();
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -39,12 +51,11 @@ export default function ImageUpload({ businessId, kind, label, disabled = false 
     setError("");
     setBusy(true);
     try {
-      const file = await shrinkImage(original, MAX_SIZE[kind]);
+      const file = await shrinkImage(original, maxSize ?? MAX_SIZE[kind] ?? 1600);
       const formData = new FormData();
-      formData.set("businessId", businessId);
-      formData.set("kind", kind);
+      for (const [name, value] of Object.entries(fields ?? { businessId, kind })) formData.set(name, value);
       formData.set("file", file);
-      const result = await uploadBusinessImage(formData);
+      const result = await action(formData);
       if (result?.error) setError(result.error);
       else router.refresh();
     } catch {
@@ -61,12 +72,12 @@ export default function ImageUpload({ businessId, kind, label, disabled = false 
         type="file"
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
-        id={`upload-${kind}`}
+        id={id}
         onChange={handleChange}
         disabled={busy || disabled}
       />
       <label
-        htmlFor={`upload-${kind}`}
+        htmlFor={id}
         aria-disabled={busy || disabled}
         className={`inline-flex cursor-pointer items-center rounded-lg border border-brand px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand hover:text-white ${
           busy || disabled ? "pointer-events-none opacity-50" : ""
