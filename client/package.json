@@ -3,10 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    
     "dev": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 next dev",
     "build": "next build",
-   "start": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 next start",
+    "start": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 next start",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -16,6 +15,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@vercel/blob": "^3.0.1",
     "better-auth": "^1.7.31",
     "dotenv": "^18.0.10",
     "lucide-react": "^0.554.0",

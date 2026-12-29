@@ -26,10 +26,19 @@ function Field({ label, name, error, hint, optional, children }) {
   );
 }
 
-export default function BusinessForm({ towns, categories }) {
-  const [state, formAction, pending] = useActionState(createBusiness, {});
+// Used for both creating and editing. For editing, the page passes its own
+// action plus the business's current details as initialValues.
+export default function BusinessForm({
+  towns,
+  categories,
+  action = createBusiness,
+  initialValues = {},
+  submitLabel = "Submit for review",
+  pendingLabel = "Submitting…",
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
   const errors = state.errors ?? {};
-  const v = state.values ?? {};
+  const v = state.values ?? initialValues;
 
   // Error props for an input: red border + screen-reader link to the message.
   const a11y = (name) =>
@@ -38,6 +47,11 @@ export default function BusinessForm({ towns, categories }) {
   return (
     // key forces React to refill the fields with the values the server sent back
     <form action={formAction} noValidate className="space-y-5" key={JSON.stringify(v)}>
+      {state.saved && (
+  <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+    Changes saved.
+  </div>
+)}
       {state.formError && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {state.formError}
@@ -93,7 +107,7 @@ export default function BusinessForm({ towns, categories }) {
         disabled={pending}
         className="w-full rounded-lg bg-brand py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {pending ? "Submitting…" : "Submit for review"}
+       {pending ? pendingLabel : submitLabel}
       </button>
     </form>
   );

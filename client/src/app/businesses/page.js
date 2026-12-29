@@ -1,185 +1,184 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { notFound } from "next/navigation";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import BusinessCard from "@/components/business/BusinessCard";
+import { BusinessAvatar } from "@/components/business/BusinessCard";
+import StatusBadge from "@/components/business/StatusBadge";
 import { prisma } from "@/lib/prisma";
-import { getCurrentTown } from "@/lib/town";
+import { getSession } from "@/lib/session";
+import { formatKenyanPhone, telLink, whatsappLink } from "@/lib/contact";
 
-const PAGE_SIZE = 24;
+async function getBusiness(slug) {
+  return prisma.business.findUnique({
+    where: { slug },
+    include: {
+      category: { select: { name: true, slug: true } },
+      locations: {
+        orderBy: { isPrimary: "desc" },
+        include: { town: { select: { name: true } } },
+      },
+      members: { select: { userId: true, role: true } },
+      photos: { orderBy: { position: "asc" } },
+    },
+  });
+}
 
-export async function generateMetadata() {
-  const town = await getCurrentTown();
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const business = await getBusiness(slug);
+  if (!business || business.status !== "APPROVED") return { title: "Business not found · Marketplace" };
   return {
-    title: `Businesses in ${town?.name ?? "your town"} · Marketplace`,
-    description: `Find shops, restaurants, salons and other local businesses in ${town?.name ?? "your town"}.`,
+    title: `${business.name} · Marketplace`,
+    description: business.description?.slice(0, 160),
   };
 }
 
-export default async function BusinessesPage({ searchParams }) {
-  const params = await searchParams;
-  const q = String(params.q ?? "").trim().slice(0, 100);
-  const categorySlug = String(params.category ?? "");
-  const page = Math.max(1, Number.parseInt(params.page, 10) || 1);
+export default async function BusinessProfilePage({ params }) {
+  const { slug } = await params;
+  const business = await getBusiness(slug);
+  if (!business) notFound();
 
-  const town = await getCurrentTown();
-  const categories = await prisma.category.findMany({
-    where: { type: "BUSINESS", parentId: null },
-    orderBy: { position: "asc" },
-    select: { id: true, slug: true, name: true },
-  });
-  const category = categories.find((c) => c.slug === categorySlug);
+  // Approved businesses are public. Owners and admins can preview the others.
+  const session = await getSession();
+  const isAdmin = session?.user.role === "admin";
+  const membership = business.members.find((m) => m.userId === session?.user.id);
+  if (business.status !== "APPROVED" && !isAdmin && !membership) notFound();
+  const canEdit = isAdmin || ["OWNER", "MANAGER"].includes(membership?.role);
 
-  // Only approved businesses with a branch in the visitor's town.
-  const where = {
-    status: "APPROVED",
-    locations: { some: { townId: town?.id ?? "none" } },
-    ...(category && { categoryId: category.id }),
-    ...(q && {
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { description: { contains: q, mode: "insensitive" } },
-      ],
-    }),
-  };
-
-  const [businesses, total] = await Promise.all([
-    prisma.business.findMany({
-      where,
-      orderBy: { name: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        description: true,
-        category: { select: { name: true } },
-        locations: {
-          where: { townId: town?.id ?? "none" },
-          take: 1,
-          select: { address: true, town: { select: { name: true } } },
-        },
-      },
-    }),
-    prisma.business.count({ where }),
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const filtered = Boolean(q || category);
-
-  // Build a link that keeps the current filters but changes one value.
-  const linkWith = (changes) => {
-    const next = new URLSearchParams();
-    const merged = { q, category: category?.slug, page: undefined, ...changes };
-    for (const [key, value] of Object.entries(merged)) if (value) next.set(key, value);
-    const query = next.toString();
-    return `/businesses${query ? `?${query}` : ""}`;
-  };
+  const greeting = `Hello ${business.name}, I found you on Marketplace.`;
 
   return (
     <main className="min-h-screen bg-gray-50 pt-18 text-gray-800">
       <Navbar />
 
-      <section className="border-b border-gray-100 bg-white">
-        <div className="mx-auto max-w-[1200px] px-6 py-8">
-          <h1 className="text-3xl font-bold text-gray-900">Businesses in {town?.name ?? "your town"}</h1>
-          <p className="mt-1 text-gray-600">Shops, food, services and more, right around you.</p>
-
-          {/* A plain GET form: works even before JavaScript loads, and the
-              filters end up in the URL, so results can be shared and bookmarked. */}
-          <form action="/businesses" method="get" role="search" className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-              <label htmlFor="q" className="sr-only">Search businesses</label>
-              <input
-                id="q"
-                name="q"
-                type="search"
-                defaultValue={q}
-                placeholder="Search by name or what they sell…"
-                className="w-full rounded-lg border border-gray-300 py-3 pl-11 pr-4 text-gray-900 placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-              />
-            </div>
-            <label htmlFor="category" className="sr-only">Category</label>
-            <select
-              id="category"
-              name="category"
-              defaultValue={category?.slug ?? ""}
-              className="rounded-lg border border-gray-300 bg-white px-3.5 py-3 text-gray-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:w-56"
-            >
-              <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>{c.name}</option>
-              ))}
-            </select>
-            <button type="submit" className="rounded-lg bg-brand px-6 py-3 font-semibold text-white transition-colors hover:bg-brand-dark">
-              Search
-            </button>
-          </form>
+      {business.status !== "APPROVED" && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-6 py-3 text-sm text-amber-900">
+            <StatusBadge status={business.status} />
+            Only you and Marketplace admins can see this page until it is approved.
+          </div>
         </div>
-      </section>
+      )}
 
-      <div className="mx-auto max-w-[1200px] px-6 py-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
-          <p aria-live="polite">
-            {total} {total === 1 ? "business" : "businesses"}
-            {category ? ` in ${category.name}` : ""}
-            {q ? ` matching “${q}”` : ""}
-          </p>
-          {filtered && (
-            <Link href="/businesses" className="font-semibold text-brand hover:underline">
-              Clear filters
-            </Link>
+      <div className="mx-auto max-w-4xl px-6 py-8">
+        <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
+          <Link href="/businesses" className="hover:text-brand">Businesses</Link>
+          {business.category && (
+            <>
+              {" / "}
+              <Link href={`/businesses?category=${business.category.slug}`} className="hover:text-brand">
+                {business.category.name}
+              </Link>
+            </>
           )}
+        </nav>
+
+        <section className="mt-4 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+          {business.coverUrl && (
+            <div className="relative aspect-[3/1] w-full bg-gray-100">
+              <Image src={business.coverUrl} alt="" fill priority sizes="(min-width: 896px) 848px, 100vw" className="object-cover" />
+            </div>
+          )}
+          <div className="p-6 sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            {business.logoUrl ? (
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
+                <Image src={business.logoUrl} alt={`${business.name} logo`} fill sizes="80px" className="object-cover" />
+              </div>
+            ) : (
+              <BusinessAvatar name={business.name} size="lg" />
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{business.name}</h1>
+              {business.category && <p className="mt-1 text-gray-600">{business.category.name}</p>}
+            </div>
+            {canEdit && (
+              <Link
+                href={`/business/${business.id}/edit`}
+                className="self-start rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:self-center"
+              >
+                Edit listing
+              </Link>
+            )}
+          </div>
+
+          {/* Contact buttons: big and thumb-friendly, because most visitors are on phones. */}
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {business.phone && (
+              <a
+                href={telLink(business.phone)}
+                className="flex items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 font-semibold text-white transition-colors hover:bg-brand-dark"
+              >
+                <Phone className="h-5 w-5" aria-hidden="true" />
+                Call {formatKenyanPhone(business.phone)}
+              </a>
+            )}
+            {business.whatsapp && (
+              <a
+                href={whatsappLink(business.whatsapp, greeting)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 rounded-lg border border-brand px-5 py-3 font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              >
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                Chat on WhatsApp
+              </a>
+            )}
+          </div>
+          </div>
+        </section>
+
+        <div className="mt-6 grid gap-6 md:grid-cols-3">
+          <div className="space-y-6 md:col-span-2">
+            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-gray-900">About</h2>
+              <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
+            </section>
+
+            {business.photos.length > 0 && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-gray-900">Photos</h2>
+                <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {business.photos.map((photo, i) => (
+                    <li key={photo.id} className="relative aspect-square overflow-hidden rounded-xl bg-gray-100">
+                      <Image src={photo.url} alt={photo.caption ?? `${business.name} photo ${i + 1}`} fill sizes="(min-width: 768px) 180px, 50vw" className="object-cover" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <aside className="space-y-6">
+            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-gray-900">
+                {business.locations.length > 1 ? "Branches" : "Location"}
+              </h2>
+              <ul className="mt-3 space-y-3">
+                {business.locations.map((loc) => (
+                  <li key={loc.id} className="flex gap-2 text-sm text-gray-700">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                    <span>
+                      {loc.address && <span className="block">{loc.address}</span>}
+                      <span className="font-medium">{loc.town.name}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {business.email && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-gray-900">Email</h2>
+                <a href={`mailto:${business.email}`} className="mt-3 flex items-center gap-2 break-all text-sm text-brand hover:underline">
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {business.email}
+                </a>
+              </section>
+            )}
+          </aside>
         </div>
-
-        {businesses.length === 0 && total > 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
-            <p className="text-lg font-semibold text-gray-900">This page is empty</p>
-            <Link href={linkWith({ page: undefined })} className="mt-5 inline-block rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">
-              Go to the first page
-            </Link>
-          </div>
-        ) : businesses.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
-            <p className="text-lg font-semibold text-gray-900">
-              {filtered ? "No businesses match your search" : `No businesses listed in ${town?.name ?? "this town"} yet`}
-            </p>
-            <p className="mt-1 text-gray-600">
-              {filtered ? "Try a different word or category." : "Be the first: listing your business is free."}
-            </p>
-            <Link
-              href={filtered ? "/businesses" : "/business/new"}
-              className="mt-5 inline-block rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark"
-            >
-              {filtered ? "See all businesses" : "List your business"}
-            </Link>
-          </div>
-        ) : (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {businesses.map((b) => (
-              <li key={b.id}>
-                <BusinessCard business={b} />
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {totalPages > 1 && (
-          <nav aria-label="Pages" className="mt-8 flex items-center justify-center gap-3 text-sm">
-            {page > 1 && (
-              <Link href={linkWith({ page: page - 1 })} className="rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-50">
-                ← Previous
-              </Link>
-            )}
-            <span className="text-gray-600">Page {page} of {totalPages}</span>
-            {page < totalPages && (
-              <Link href={linkWith({ page: page + 1 })} className="rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-50">
-                Next →
-              </Link>
-            )}
-          </nav>
-        )}
       </div>
     </main>
   );
