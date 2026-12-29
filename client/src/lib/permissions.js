@@ -57,3 +57,13 @@ export async function requireServiceEditor(businessId, serviceId, returnTo) {
   if (!service) notFound();
   return { user, business, service };
 }
+
+// An event organised by a business the user may edit.
+export async function requireEventEditor(businessId, eventId, returnTo) {
+  const { user, business } = await requireBusinessEditor(businessId, returnTo);
+  const event = await prisma.event.findFirst({
+    where: { id: String(eventId), businessId: business.id },
+  });
+  if (!event) notFound();
+  return { user, business, event };
+}

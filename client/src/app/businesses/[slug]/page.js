@@ -7,6 +7,7 @@ import { BusinessAvatar } from "@/components/business/BusinessCard";
 import StatusBadge from "@/components/business/StatusBadge";
 import ProductCard, { productCardSelect } from "@/components/product/ProductCard";
 import ServiceCard, { serviceCardSelect } from "@/components/service/ServiceCard";
+import EventCard, { eventCardSelect } from "@/components/event/EventCard";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { formatKenyanPhone, telLink, whatsappLink } from "@/lib/contact";
@@ -52,11 +53,22 @@ export default async function BusinessProfilePage({ params }) {
 
   const productWhere = { businessId: business.id, status: "PUBLISHED" };
   const serviceWhere = { businessId: business.id, status: "PUBLISHED" };
-  const [products, productCount, services, serviceCount] = await Promise.all([
+  const now = new Date();
+  const [products, productCount, services, serviceCount, events] = await Promise.all([
     prisma.product.findMany({ where: productWhere, orderBy: { createdAt: "desc" }, take: 6, select: productCardSelect }),
     prisma.product.count({ where: productWhere }),
     prisma.service.findMany({ where: serviceWhere, orderBy: { createdAt: "desc" }, take: 4, select: serviceCardSelect }),
     prisma.service.count({ where: serviceWhere }),
+    prisma.event.findMany({
+      where: {
+        businessId: business.id,
+        status: "PUBLISHED",
+        OR: [{ endsAt: { gte: now } }, { endsAt: null, startsAt: { gte: now } }],
+      },
+      orderBy: { startsAt: "asc" },
+      take: 4,
+      select: eventCardSelect,
+    }),
   ]);
 
   return (
@@ -146,6 +158,19 @@ export default async function BusinessProfilePage({ params }) {
               <h2 className="text-lg font-semibold text-gray-900">About</h2>
               <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
             </section>
+
+            {events.length > 0 && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-gray-900">Upcoming events</h2>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {events.map((e) => (
+                    <li key={e.id}>
+                      <EventCard event={e} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {services.length > 0 && (
               <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">

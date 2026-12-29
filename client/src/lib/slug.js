@@ -52,3 +52,14 @@ export async function uniqueServiceSlug(prisma, businessId, name) {
   while (used.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
+
+// Event slugs are unique across the whole site (/events/new-year-concert-2027).
+export async function uniqueEventSlug(prisma, title) {
+  const base = slugify(title) || "event";
+  const taken = await prisma.event.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } });
+  const used = new Set(taken.map((e) => e.slug));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}

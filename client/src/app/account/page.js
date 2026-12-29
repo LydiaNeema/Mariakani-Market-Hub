@@ -101,6 +101,9 @@ export default async function AccountPage({ searchParams }) {
                       <Link href={`/business/${b.id}/services`} className="text-brand hover:underline">
                         Manage services
                       </Link>
+                      <Link href={`/business/${b.id}/events`} className="text-brand hover:underline">
+                        Manage events
+                      </Link>
                     </div>
                   )}
                 </li>
