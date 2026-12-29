@@ -1,11 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
   --color-brand: #007a33;
   --color-brand-dark: #006629;
-  --color-brand-dark: #006629;
-}npm run lint
-git status          # .env must NOT be listed
-git add -A
-git commit -m "Add reviews, ratings and moderation; new home page and footer; self-host Jost font"
-git push
+
+}
