@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
@@ -17,7 +18,8 @@ async function getBusiness(slug) {
         orderBy: { isPrimary: "desc" },
         include: { town: { select: { name: true } } },
       },
-      members: { select: { userId: true } },
+      members: { select: { userId: true, role: true } },
+      photos: { orderBy: { position: "asc" } },
     },
   });
 }
@@ -38,13 +40,11 @@ export default async function BusinessProfilePage({ params }) {
   if (!business) notFound();
 
   // Approved businesses are public. Owners and admins can preview the others.
-  if (business.status !== "APPROVED") {
-    const session = await getSession();
-    const canPreview =
-      session &&
-      (session.user.role === "admin" || business.members.some((m) => m.userId === session.user.id));
-    if (!canPreview) notFound();
-  }
+  const session = await getSession();
+  const isAdmin = session?.user.role === "admin";
+  const membership = business.members.find((m) => m.userId === session?.user.id);
+  if (business.status !== "APPROVED" && !isAdmin && !membership) notFound();
+  const canEdit = isAdmin || ["OWNER", "MANAGER"].includes(membership?.role);
 
   const greeting = `Hello ${business.name}, I found you on Marketplace.`;
 
@@ -74,13 +74,33 @@ export default async function BusinessProfilePage({ params }) {
           )}
         </nav>
 
-        <section className="mt-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+        <section className="mt-4 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+          {business.coverUrl && (
+            <div className="relative aspect-[3/1] w-full bg-gray-100">
+              <Image src={business.coverUrl} alt="" fill priority sizes="(min-width: 896px) 848px, 100vw" className="object-cover" />
+            </div>
+          )}
+          <div className="p-6 sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <BusinessAvatar name={business.name} size="lg" />
+            {business.logoUrl ? (
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
+                <Image src={business.logoUrl} alt={`${business.name} logo`} fill sizes="80px" className="object-cover" />
+              </div>
+            ) : (
+              <BusinessAvatar name={business.name} size="lg" />
+            )}
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{business.name}</h1>
               {business.category && <p className="mt-1 text-gray-600">{business.category.name}</p>}
             </div>
+            {canEdit && (
+              <Link
+                href={`/business/${business.id}/edit`}
+                className="self-start rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:self-center"
+              >
+                Edit listing
+              </Link>
+            )}
           </div>
 
           {/* Contact buttons: big and thumb-friendly, because most visitors are on phones. */}
@@ -106,13 +126,29 @@ export default async function BusinessProfilePage({ params }) {
               </a>
             )}
           </div>
+          </div>
         </section>
 
         <div className="mt-6 grid gap-6 md:grid-cols-3">
-          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm md:col-span-2">
-            <h2 className="text-lg font-semibold text-gray-900">About</h2>
-            <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
-          </section>
+          <div className="space-y-6 md:col-span-2">
+            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-gray-900">About</h2>
+              <p className="mt-3 whitespace-pre-line text-gray-700">{business.description}</p>
+            </section>
+
+            {business.photos.length > 0 && (
+              <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-gray-900">Photos</h2>
+                <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {business.photos.map((photo, i) => (
+                    <li key={photo.id} className="relative aspect-square overflow-hidden rounded-xl bg-gray-100">
+                      <Image src={photo.url} alt={photo.caption ?? `${business.name} photo ${i + 1}`} fill sizes="(min-width: 768px) 180px, 50vw" className="object-cover" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
 
           <aside className="space-y-6">
             <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
