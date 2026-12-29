@@ -13,6 +13,7 @@
     "make-admin": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 node scripts/make-admin.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/jost": "^6.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@vercel/blob": "^3.0.1",

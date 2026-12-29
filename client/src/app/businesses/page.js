@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import BusinessCard from "@/components/business/BusinessCard";
 import { prisma } from "@/lib/prisma";
 import { getCurrentTown } from "@/lib/town";
+import { getRatings } from "@/lib/reviews";
 
 const PAGE_SIZE = 24;
 
@@ -65,6 +66,7 @@ export default async function BusinessesPage({ searchParams }) {
     prisma.business.count({ where }),
   ]);
 
+  const ratings = await getRatings(businesses.map((b) => b.id));
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtered = Boolean(q || category);
 
@@ -160,7 +162,7 @@ export default async function BusinessesPage({ searchParams }) {
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {businesses.map((b) => (
               <li key={b.id}>
-                <BusinessCard business={b} />
+                <BusinessCard business={b} rating={ratings[b.id] ?? null} />
               </li>
             ))}
           </ul>

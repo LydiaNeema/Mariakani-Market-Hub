@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
+import { RatingBadge } from "@/components/review/Stars";
 
 // Coloured circle with the first letter, until businesses can upload logos.
 export function BusinessAvatar({ name, size = "md" }) {
@@ -15,7 +16,7 @@ export function BusinessAvatar({ name, size = "md" }) {
   );
 }
 
-export default function BusinessCard({ business }) {
+export default function BusinessCard({ business, rating }) {
   const branch = business.locations[0];
 
   return (
@@ -34,6 +35,7 @@ export default function BusinessCard({ business }) {
         <div className="min-w-0">
           <h2 className="truncate font-semibold text-gray-900 group-hover:text-brand">{business.name}</h2>
           {business.category && <p className="text-sm text-gray-500">{business.category.name}</p>}
+          {rating !== undefined && <div className="mt-1"><RatingBadge rating={rating} /></div>}
         </div>
       </div>
 

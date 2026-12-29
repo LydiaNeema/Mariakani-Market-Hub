@@ -1,11 +1,6 @@
-import { Jost } from "next/font/google";
+import "@fontsource-variable/jost"; // Jost font, stored in the project (no download at build time)
 import "./globals.css";
-
-const jost = Jost({
-  variable: "--font-jost",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"], // optional: choose the weights you need
-});
+import Footer from "@/components/Footer";
 
 export const metadata = {
   title: "Marketplace",
@@ -14,8 +9,9 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${jost.variable} ${jost.className} antialiased`}>
+      <body className="antialiased">
         {children}
+        <Footer />
       </body>
     </html>
   );

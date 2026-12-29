@@ -8,6 +8,9 @@ import StatusBadge from "@/components/business/StatusBadge";
 import ProductCard, { productCardSelect } from "@/components/product/ProductCard";
 import ServiceCard, { serviceCardSelect } from "@/components/service/ServiceCard";
 import EventCard, { eventCardSelect } from "@/components/event/EventCard";
+import ReviewsSection from "@/components/review/ReviewsSection";
+import { RatingBadge } from "@/components/review/Stars";
+import { getRatings } from "@/lib/reviews";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { formatKenyanPhone, telLink, whatsappLink } from "@/lib/contact";
@@ -54,7 +57,7 @@ export default async function BusinessProfilePage({ params }) {
   const productWhere = { businessId: business.id, status: "PUBLISHED" };
   const serviceWhere = { businessId: business.id, status: "PUBLISHED" };
   const now = new Date();
-  const [products, productCount, services, serviceCount, events] = await Promise.all([
+  const [products, productCount, services, serviceCount, events, ratings] = await Promise.all([
     prisma.product.findMany({ where: productWhere, orderBy: { createdAt: "desc" }, take: 6, select: productCardSelect }),
     prisma.product.count({ where: productWhere }),
     prisma.service.findMany({ where: serviceWhere, orderBy: { createdAt: "desc" }, take: 4, select: serviceCardSelect }),
@@ -69,6 +72,7 @@ export default async function BusinessProfilePage({ params }) {
       take: 4,
       select: eventCardSelect,
     }),
+    getRatings([business.id]),
   ]);
 
   return (
@@ -115,6 +119,9 @@ export default async function BusinessProfilePage({ params }) {
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{business.name}</h1>
               {business.category && <p className="mt-1 text-gray-600">{business.category.name}</p>}
+              <a href="#reviews" className="mt-1.5 inline-block hover:opacity-80">
+                <RatingBadge rating={ratings[business.id]} />
+              </a>
             </div>
             {canEdit && (
               <Link
@@ -224,6 +231,8 @@ export default async function BusinessProfilePage({ params }) {
                 </ul>
               </section>
             )}
+
+            <ReviewsSection business={business} session={session} isMember={Boolean(membership)} canEdit={canEdit} />
           </div>
 
           <aside className="space-y-6">

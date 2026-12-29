@@ -51,7 +51,10 @@ export default async function AdminBusinessesPage({ searchParams }) {
       <Navbar />
       <div className="mx-auto max-w-5xl px-6 py-10">
         <p className="text-sm font-semibold uppercase tracking-wider text-brand">Admin</p>
-        <h1 className="mt-1 text-3xl font-bold text-gray-900">Review businesses</h1>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold text-gray-900">Review businesses</h1>
+          <Link href="/admin/reviews" className="text-sm font-semibold text-brand hover:underline">Review moderation →</Link>
+        </div>
 
         <nav className="mt-6 flex gap-2 overflow-x-auto border-b border-gray-200" aria-label="Filter by status">
           {TABS.map((tab) => (

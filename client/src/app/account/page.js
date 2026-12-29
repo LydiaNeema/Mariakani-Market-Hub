@@ -54,12 +54,20 @@ export default async function AccountPage({ searchParams }) {
             <p className="mt-1 text-gray-600">Hello, {user.name.split(" ")[0]} 👋</p>
           </div>
           {user.role === "admin" && (
-            <Link
-              href="/admin/businesses"
-              className="rounded-lg border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-white"
-            >
-              Admin: review businesses
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/admin/businesses"
+                className="rounded-lg border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+              >
+                Admin: review businesses
+              </Link>
+              <Link
+                href="/admin/reviews"
+                className="rounded-lg border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+              >
+                Admin: moderate reviews
+              </Link>
+            </div>
           )}
         </div>
 
